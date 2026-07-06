@@ -1,0 +1,183 @@
+---
+analyze_patient_profile:
+  description: "Parse and extract all clinically relevant data for patient {patient_name}
+    from the provided information and any uploaded medical reports. \n\nPatient Information
+    to process:\n- Demographics: Name: {patient_name}, Age: {age}, Gender: {gender},
+    Weight: {weight}, Height: {height}\n- Vitals: Temperature: {temperature}, Pulse:
+    {pulse}, Blood Pressure: {blood_pressure}, Oxygen Saturation: {oxygen_saturation}\n-
+    Clinical: Known Diseases: {known_diseases}, Current Medications: {current_medications},
+    Allergies: {allergies}\n- Presentation: Symptoms: {symptoms}\n- History: Medical
+    History: {medical_history}, Family History: {family_history}\n- Notes: Doctor
+    Notes: {doctor_notes}\n\nIf any uploaded reports are available, use the file reading
+    tool to extract information from them and integrate into the profile.\n\nOrganize
+    all extracted data into a clean, structured JSON profile with clearly labeled
+    sections: patient_demographics, vitals, clinical_background, current_presentation,
+    history, and uploaded_report_summary."
+  expected_output: 'A comprehensive structured JSON patient profile containing all
+    extracted clinical data organized into sections: patient_demographics (name, age,
+    gender, weight, height, BMI), vitals (temperature, pulse, blood_pressure, oxygen_saturation,
+    vitals_interpretation), clinical_background (known_diseases, current_medications,
+    allergies, allergy_risk_flags), current_presentation (symptoms_list, symptom_onset,
+    symptom_severity_initial_assessment), history (medical_history_summary, family_history_summary,
+    relevant_past_conditions), doctor_notes_summary, uploaded_reports_summary, and
+    data_completeness_score (percentage of fields populated).'
+  agent: senior_medical_history_analyst
+interpret_symptoms_and_generate_differential_diagnosis:
+  description: |-
+    Using the structured patient profile from the previous task, perform a thorough clinical symptom interpretation for patient {patient_name}.
+
+    Steps to complete:
+    1. Review all symptoms ({symptoms}) in the context of the patient's full clinical profile (age, gender, vitals, comorbidities, medications).
+    2. Analyze each symptom individually and as a symptom cluster — look for patterns that suggest specific organ systems or conditions.
+    3. Assess vital signs abnormalities: temperature ({temperature}), pulse ({pulse}), blood pressure ({blood_pressure}), oxygen saturation ({oxygen_saturation}) — flag any that are outside normal ranges.
+    4. Categorize the overall symptom severity: Mild / Moderate / Severe / Critical.
+    5. Search for current clinical evidence to support your interpretation if needed.
+    6. Generate a ranked differential diagnosis candidate list (at minimum 3, maximum 8 conditions) with clinical reasoning for each.
+    7. Identify any RED FLAG symptoms that require immediate escalation.
+
+    CRITICAL REMINDER: Do NOT make a definitive diagnosis. This is decision support only.
+  expected_output: 'A structured symptom analysis report containing: vitals_analysis
+    (each vital with normal range, patient value, and status: normal/abnormal/critical),
+    symptom_analysis (each symptom with clinical significance and associated conditions),
+    overall_severity_level (Mild/Moderate/Severe/Critical) with justification, differential_diagnosis_candidates
+    (ranked list with condition name, supporting symptoms, likelihood: high/medium/low,
+    and clinical reasoning), red_flag_symptoms (list of any alarming findings requiring
+    urgent attention), recommended_urgency (routine/urgent/emergent/immediate), and
+    a clinical_interpretation_summary paragraph.'
+  agent: clinical_symptom_specialist
+  context:
+  - analyze_patient_profile
+retrieve_relevant_medical_guidelines_and_protocols:
+  description: |-
+    Using the patient profile and differential diagnosis candidates from previous tasks, perform evidence-based medical knowledge retrieval for patient {patient_name}.
+
+    Steps to complete:
+    1. Review the differential diagnosis candidates and symptom profile from the previous analyses.
+    2. Use the PDF search tool to search available medical guideline documents for relevant protocols.
+    3. Search for WHO and CDC guidelines relevant to the identified conditions and symptoms ({symptoms}).
+    4. Search for standard diagnostic workup protocols for the top differential diagnosis candidates.
+    5. Retrieve emergency protocol information if any critical or severe conditions are suspected.
+    6. Search for relevant drug prescribing guidelines and clinical management protocols.
+    7. For each retrieved guideline/passage, note: source document, relevance to this case, key recommendation, and evidence level (if available).
+    8. Prioritize the most clinically actionable information for the treating physician.
+
+    Known diseases for context: {known_diseases}
+    Current medications for context: {current_medications}
+  expected_output: 'A structured medical knowledge retrieval report containing: retrieved_guidelines
+    (list of relevant guideline passages, each with: source, title, key_content, relevance_to_case,
+    evidence_level), diagnostic_workup_recommendations (suggested laboratory tests,
+    imaging studies, and specialist consultations based on guidelines), management_protocols
+    (relevant treatment or management approaches from guidelines — for decision support,
+    not prescription), emergency_protocols (any emergency response protocols relevant
+    to the identified conditions), knowledge_gaps (areas where specific guideline
+    data was not retrievable), and a knowledge_summary paragraph synthesizing the
+    most important retrieved information for this case.'
+  agent: medical_literature_and_guidelines_specialist
+  context:
+  - analyze_patient_profile
+  - interpret_symptoms_and_generate_differential_diagnosis
+assess_drug_interactions_and_allergy_risks:
+  description: |-
+    Perform a comprehensive drug safety assessment for patient {patient_name} using the patient profile and retrieved medical knowledge from previous tasks.
+
+    Steps to complete:
+    1. Extract the complete medication list: {current_medications}
+    2. Extract the complete allergy profile: {allergies}
+    3. For each pair of medications, evaluate potential drug-drug interactions — focus on pharmacokinetic (CYP450, protein binding, renal/hepatic clearance) and pharmacodynamic interactions.
+    4. Cross-check each medication against the patient's allergy profile for drug-allergy conflicts.
+    5. Evaluate drug-disease interactions: check if any current medications are contraindicated given the patient's known diseases ({known_diseases}) or suspected conditions from the differential.
+    6. Search authoritative databases for interaction evidence.
+    7. Classify each identified interaction/conflict by severity: Critical / Major / Moderate / Minor.
+    8. Generate clear, actionable safety caution messages for the clinical team.
+    9. If the medication list is empty or minimal, provide general safety guidance based on the differential diagnosis candidates.
+
+    Patient age ({age}) and weight ({weight}) context: assess for dose-related safety considerations.
+  expected_output: 'A structured drug safety report containing: medication_list_reviewed
+    (confirmed list of all medications assessed), allergy_profile_reviewed (confirmed
+    allergy list assessed), drug_drug_interactions (list of interactions, each with:
+    drug_1, drug_2, interaction_type, severity: Critical/Major/Moderate/Minor, clinical_effect,
+    recommendation), drug_allergy_conflicts (list of conflicts with: medication, allergen,
+    conflict_type, severity, recommendation), drug_disease_interactions (list of contraindications
+    with: medication, condition, concern, severity, recommendation), overall_medication_safety_rating
+    (Safe/Caution Required/Significant Concerns/Critical Concerns), priority_safety_warnings
+    (top 3 most urgent safety messages for the clinical team), and a pharmacology_summary
+    paragraph.'
+  agent: clinical_pharmacologist_and_drug_safety_specialist
+  context:
+  - analyze_patient_profile
+  - retrieve_relevant_medical_guidelines_and_protocols
+assess_patient_risk_level:
+  description: |-
+    Perform a comprehensive clinical risk stratification for patient {patient_name} by synthesizing ALL outputs from previous agents.
+
+    Steps to complete:
+    1. Review the complete structured patient profile from Task 1.
+    2. Review the symptom severity assessment and differential diagnosis candidates from Task 2.
+    3. Review the retrieved medical guidelines and emergency protocols from Task 3.
+    4. Review the drug interaction and allergy safety warnings from Task 4.
+    5. Apply validated clinical risk scoring frameworks relevant to the presentation (NEWS2, CURB-65, HEART score, Wells, MEWS, etc.).
+    6. Evaluate the following risk factors systematically:
+       - Age-related risk: {age} years old
+       - Vital signs: Temperature {temperature}, Pulse {pulse}, BP {blood_pressure}, O2 Sat {oxygen_saturation}
+       - Symptom severity from Task 2
+       - Comorbidity burden: {known_diseases}
+       - Medication safety risks from Task 4
+       - Family history risk: {family_history}
+    7. Assign an overall Risk Level: Low / Moderate / High / Critical
+    8. Identify all red-flag symptoms and emergency indicators.
+    9. Recommend the appropriate level of care (outpatient/urgent care/ED/ICU).
+    10. Flag any conditions that require IMMEDIATE action.
+  expected_output: 'A comprehensive risk assessment report containing: risk_scoring_applied
+    (list of clinical scoring tools used with scores if calculable), individual_risk_factors
+    (each risk factor assessed with: factor, status, contribution_to_risk), overall_risk_level
+    (Low/Moderate/High/Critical) with confidence level and detailed clinical justification,
+    red_flag_findings (list of all red flags identified across all agent outputs),
+    emergency_indicators (any findings requiring immediate emergency response), recommended_care_level
+    (outpatient/urgent_care/emergency_department/icu) with reasoning, immediate_action_required
+    (yes/no, and if yes, specific actions), risk_timeline (is the risk acute/subacute/chronic),
+    and a risk_assessment_narrative providing a complete clinical risk picture in
+    paragraph form.'
+  agent: clinical_risk_stratification_expert
+  context:
+  - analyze_patient_profile
+  - interpret_symptoms_and_generate_differential_diagnosis
+  - retrieve_relevant_medical_guidelines_and_protocols
+  - assess_drug_interactions_and_allergy_risks
+generate_clinical_decision_support_report:
+  description: |-
+    Generate the final, complete, professional Clinical Decision Support Report for patient {patient_name} by synthesizing all outputs from all five previous agents.
+
+    Compile a comprehensive report with ALL of the following sections:
+
+    1. **DISCLAIMER** — Mandatory: "This system is for educational and decision-support purposes only and is NOT a replacement for licensed medical professionals."
+    2. **Executive Summary** — 3-5 sentence summary of the most critical findings and recommended actions.
+    3. **Patient Summary** — Demographic overview, BMI, presenting complaint, and key clinical context.
+    4. **Observed Symptoms** — Complete symptom list with severity and clinical significance.
+    5. **Vitals Analysis** — All vitals with normal ranges, patient values, and clinical interpretation.
+    6. **Possible Conditions (Differential Diagnosis Candidates)** — Ranked list with reasoning (clearly labeled as possibilities, NOT diagnoses).
+    7. **Relevant Medical Guidelines** — Top retrieved guideline passages with sources and evidence levels.
+    8. **Suggested Diagnostic Tests** — Recommended labs, imaging, and specialist consultations.
+    9. **Medication Precautions** — All identified drug interactions, allergy conflicts, and safety warnings.
+    10. **Emergency Warnings** — Any red flags or emergency indicators clearly highlighted.
+    11. **Recommended Specialist** — Which medical specialty should be consulted and why.
+    12. **Risk Level** — Overall risk level (Low/Moderate/High/Critical) with color-coded indicator and full reasoning.
+    13. **Next Recommended Actions** — Numbered, prioritized action list for the clinical team.
+    14. **Report Metadata** — Analysis timestamp, agents involved, data completeness score.
+    15. **Closing Disclaimer** — Repeat mandatory disclaimer.
+  expected_output: 'A complete, professionally formatted Clinical Decision Support
+    Report in markdown format for patient {patient_name}, containing all 15 required
+    sections: disclaimer, executive_summary, patient_summary, observed_symptoms, vitals_analysis,
+    possible_conditions (clearly labeled as differential candidates not diagnoses),
+    relevant_medical_guidelines (with sources), suggested_diagnostic_tests, medication_precautions,
+    emergency_warnings (prominently displayed if any), recommended_specialist, risk_level
+    (Low/Moderate/High/Critical with full reasoning), next_recommended_actions (numbered
+    priority list), report_metadata, and closing_disclaimer. The report must be ready
+    for immediate clinical review and clearly state it is AI-assisted decision support
+    only.'
+  agent: senior_clinical_documentation_specialist
+  context:
+  - analyze_patient_profile
+  - interpret_symptoms_and_generate_differential_diagnosis
+  - retrieve_relevant_medical_guidelines_and_protocols
+  - assess_drug_interactions_and_allergy_risks
+  - assess_patient_risk_level
